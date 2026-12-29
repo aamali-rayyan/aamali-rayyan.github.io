@@ -1,0 +1,16 @@
+from t import *
+import t
+t.MOCK=t.MOCK.replace("({db,sample,","({db,")
+with sync_playwright() as pw:
+    b=pw.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--no-sandbox']); c=ctx(b,viewport={'width':390,'height':844},is_mobile=True,has_touch=True); p=pg(c); ev=p.evaluate
+    ev("""()=>{newTask({title:'مراجعة التقرير الشهري',due:addD(today(),1)});newTask({title:'مراجعة العقد',due:today(),priority:1});newTask({title:'مراجعة عقد الصيانة',due:addD(today(),-2)});newTask({title:'إعداد الخطة',owner:'بدر السلمي',due:addD(today(),4)});create('projects',{title:'تطوير المتجر'});const m=create('meetings',{title:'لجنة الإعلام',date:today(),start:'10:00',end:'11:00',people:['بدر السلمي']});addRecs(m.id,'إعداد تقرير الحملة\\nيتولى بدر السلمي التواصل مع الرعاة بأسرع وقت')}""")
+    ask=lambda q:ev("async q=>{chat=[];const m={r:'a',t:''};chat.push(m);await bot(q,m);return {...m,k:(m.k||[]).map(k=>{const o=get(...k.ref.split('/'));return [k.t,o.title,o.due||o.date,o.owner,o.start]}),ch:m.ch?.refs.length,l:(m.l||[]).length,plan:m.plan?.length}}",q)
+    for q,chk in [('ذكّرني بمراجعة الميزانية يوم الخميس',lambda r:r['k'][0][1]=='مراجعة الميزانية'),('أضف اجتماعًا مع المدير التنفيذي غدًا',lambda r:r['k'][0][0]=='أُضيف اجتماع' and 'أقرب وقت' in r['t']),
+     ('أنجزت مراجعة التقرير الشهري',lambda r:r['k'][0][0]=='أُنجزت'),('خلصت مراجعة العقد',lambda r:r['k'] or r['ch']),('أجّل إعداد الخطة إلى الأحد',lambda r:'الأحد' in r['k'][0][0] and r['k'][0][1]=='إعداد الخطة'),('أجل مراجعة عقد الصيانة ليوم الخميس',lambda r:'الخميس' in r['k'][0][0]),
+     ('انقل اجتماع لجنة الإعلام إلى غدًا الساعة 1',lambda r:r['k'][0][4]=='13:00'),('كلّف بدر بإعداد العرض قبل الخميس',lambda r:r['k'][0][1]=='إعداد العرض' and r['k'][0][3]=='بدر السلمي'),('فوّض مراجعة الميزانية إلى منير اليزيدي',lambda r:r['k'][0][3]=='منير اليزيدي'),('اجعل أولوية إعداد الخطة عالية',lambda r:r['k'][0][0]=='الأولوية عالية'),
+     ('ما المهام التي تحتاج إلى تدخلي اليوم؟',lambda r:'\n' in r['t']),('ماذا لدي غدًا؟',lambda r:'المدير التنفيذي' in r['t']),('ماذا عند بدر؟',lambda r:'إعداد العرض' in r['t']),('ما المهام المتأخرة؟',lambda r:'متأخرة' in r['t']),('ما القرارات التي لم تُنفذ حتى الآن؟',lambda r:'الحملة' in r['t']),
+     ('متى أكون متاحًا؟',lambda r:'•' in r['t']),('رتّب جدولي للأسبوع القادم',lambda r:r['plan'] or 'لا مهام' in r['t']),('حوّل توصيات الاجتماع إلى مهام',lambda r:'مهمتان' in r['t']),('كيف مشروع المتجر؟',lambda r:'%' in r['t']),('كم مهمة عندي؟',lambda r:'لديك' in r['t']),('ما اجتماعاتي القادمة؟',lambda r:'القادم' in r['t']),
+     ('ملخص المساء',lambda r:r['t']),('أعدّ المراجعة الأسبوعية',lambda r:'هذا الأسبوع' in r['t']),('احذف إعداد الخطة',lambda r:'بيدك' in r['t'] and r['l']),('شراء حبر\nاتصال بالمورد غدًا',lambda r:len(r['k'])==2),('ماذا تستطيع أن تفعل؟',lambda r:'أفهم' in r['t']),('ابحث عن الصيانة',lambda r:r['l'])]:
+        r=ask(q); ck(q,bool(chk(r)),r)
+    print(ev("all('recs').map(r=>[r.sug.title,r.sug.owner,r.sug.output,r.sug.est,r.sug.category,r.sug.priority])"))
+    ev("chat=[]"); ev("go('assistant')"); p.fill('#ai-in','خلصت مراجعة'); p.press('#ai-in','Enter'); p.wait_for_timeout(500); p.screenshot(path='bot.png'); print(len(OK),BAD,[e for e in ERR if '404' not in e]); b.close()
