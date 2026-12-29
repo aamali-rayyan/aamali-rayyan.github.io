@@ -20,5 +20,5 @@ async function daily(force) {
   if (L.length || force) await self.registration.showNotification('أعمالي', { body: L.join('\n') || 'لا مهام ولا مواعيد تحتاج إلى تذكير اليوم.', icon: 'icon.png', lang: 'ar', dir: 'rtl', tag: 'daily' }); if (!force) await kv('readwrite', s => s.put(T, 'lastDaily'));
 }
 self.addEventListener('push', e => e.waitUntil(daily(true).catch(() => self.registration.showNotification('أعمالي', { body: 'افتح التطبيق لترى مهام اليوم.', icon: 'icon.png', lang: 'ar', dir: 'rtl', tag: 'daily' }))));
-self.addEventListener('periodicsync', e => { if (e.tag === 'daily') e.waitUntil(daily(false)) }); self.addEventListener('message', e => { if (e.data === 'daily-test') e.waitUntil(daily(true)) });
+self.addEventListener('periodicsync', e => { if (e.tag === 'daily') e.waitUntil(daily(false)) }); self.addEventListener('message', e => { if (e.data === 'refresh') e.waitUntil(refresh()); if (e.data === 'daily-test') e.waitUntil(daily(true)) });
 self.addEventListener('notificationclick', e => { e.notification.close(); e.waitUntil(self.clients.matchAll({ type: 'window' }).then(l => l[0] ? l[0].focus() : self.clients.openWindow('./'))) });
