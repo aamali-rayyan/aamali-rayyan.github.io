@@ -45,6 +45,10 @@ try:
     man=p.evaluate("fetch('manifest.json').then(r=>r.json()).then(m=>m.display)"); ck('manifest',man=='standalone'); 
     cdp=c.new_cdp_session(p); e=cdp.send('Page.getInstallabilityErrors'); print('installability',e)
     ck('no errors / CSP',not ERR,ERR[:4])
+    p.evaluate("go('prefs')"); w(300); ck('push button',p.locator('[data-a=pushSet]').count()==1,p.inner_text('#view')[:200])
+    p.evaluate("()=>{PushManager.prototype.subscribe=async function(o){window.__k=o.applicationServerKey.length;return{endpoint:'https://web.push.apple.com/abc'}};PushManager.prototype.getSubscription=async()=>window.__k?{endpoint:'https://web.push.apple.com/abc'}:null;navigator.clipboard.writeText=async t=>{window.__c=t}}")
+    p.click('[data-a=pushSet]'); w(700); p.click('[data-a=pushCopy]'); w(200); t=p.evaluate("window.__c"); ck('script copied',t and '__KEYS__' not in t and 'web.push.apple.com/abc' in t and p.evaluate('window.__k')==65); open('/tmp/copied.js','w').write(t); p.screenshot(path='push.png')
+    p.evaluate("closeSheet()"); cdp=c.new_cdp_session(p); regs=[]; cdp.on('ServiceWorker.workerRegistrationUpdated',lambda e:regs.extend(e['registrations'])); cdp.send('ServiceWorker.enable'); w(500); p.evaluate("navigator.serviceWorker.ready.then(async r=>(await r.getNotifications()).forEach(n=>n.close()))"); w(300); cdp.send('ServiceWorker.deliverPushMessage',{'origin':'http://127.0.0.1:8790','registrationId':regs[0]['registrationId'],'data':''}); w(1000); m=p.evaluate("navigator.serviceWorker.ready.then(async r=>(await r.getNotifications()).map(n=>n.body))"); ck('push shows today tasks',m and 'اليوم' in m[0],m); print(m)
     f='/home/claude/packt/index.html'; t=open(f).read(); u=pg(c); u.wait_for_timeout(500); ck('no false update',u.locator('text=وصل تحديث').count()==0); open(f,'w').write(t.replace('<title>أعمالي</title>','<title>أعمالي 2</title>')); u.reload(); u.wait_for_timeout(5500); ck('update offered',u.locator('text=وصل تحديث').count()==1); u.click('text=حدّث الآن'); u.wait_for_timeout(1500); ck('update applied',u.title()=='أعمالي 2'); open(f,'w').write(t)
     b.close()
 finally: pass

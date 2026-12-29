@@ -17,7 +17,8 @@ async function daily(force) {
   const td = n.filter(t => !t.owner && (t.due === T || t.sd === T)), ms = c ? [...c.meetings, ...c.events].filter(m => !m.deletedAt && m.date === T) : [], lt = n.filter(t => !t.owner && t.due && t.due < T);
   if (st.n?.today !== false) { if (td.length) L.push('اليوم: ' + td.slice(0, 4).map(t => t.title).join('، ')); if (ms.length) L.push('مواعيد: ' + ms.slice(0, 3).map(t => t.title + (t.start ? ' ' + t.start : '')).join('، ')) }
   if (st.n?.due !== false) for (const k of [...leads].sort((a, b) => a - b)) { const x = n.filter(t => t.due === at(k)); if (x.length) L.push(`بعد ${k} أيام: ` + x.slice(0, 4).map(t => t.title).join('، ')) } if (lt.length && st.n?.overdue !== false) L.push(`متأخرة: ${lt.length}`);
-  if (L.length || force) await self.registration.showNotification('أعمالي', { body: L.join('\n') || 'الإشعارات تعمل. لا مهام تحتاج إلى تذكير الآن.', icon: 'icon.png', lang: 'ar', dir: 'rtl', tag: 'daily' }); if (!force) await kv('readwrite', s => s.put(T, 'lastDaily'));
+  if (L.length || force) await self.registration.showNotification('أعمالي', { body: L.join('\n') || 'لا مهام ولا مواعيد تحتاج إلى تذكير اليوم.', icon: 'icon.png', lang: 'ar', dir: 'rtl', tag: 'daily' }); if (!force) await kv('readwrite', s => s.put(T, 'lastDaily'));
 }
+self.addEventListener('push', e => e.waitUntil(daily(true).catch(() => self.registration.showNotification('أعمالي', { body: 'افتح التطبيق لترى مهام اليوم.', icon: 'icon.png', lang: 'ar', dir: 'rtl', tag: 'daily' }))));
 self.addEventListener('periodicsync', e => { if (e.tag === 'daily') e.waitUntil(daily(false)) }); self.addEventListener('message', e => { if (e.data === 'daily-test') e.waitUntil(daily(true)) });
 self.addEventListener('notificationclick', e => { e.notification.close(); e.waitUntil(self.clients.matchAll({ type: 'window' }).then(l => l[0] ? l[0].focus() : self.clients.openWindow('./'))) });

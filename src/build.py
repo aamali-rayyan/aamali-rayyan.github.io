@@ -3,7 +3,7 @@ K=os.path.dirname(os.path.abspath(__file__)); S='/tmp/aamali-site'; A=K+'/app'; 
 shutil.rmtree(S,ignore_errors=True)
 for d in('js','css','icons','fonts'): os.makedirs(f'{S}/{d}')
 for f in glob.glob(A+'/js/*.js'): shutil.copy(f,S+'/js/')
-shutil.copy(K+'/site.js',S+'/js/')
+open(S+'/js/site.js','w').write(open(K+'/site.js').read().replace('__PUSH__',json.dumps(open(K+'/push-script.js').read(),ensure_ascii=False),1))
 subprocess.run([N+'/.bin/esbuild',K+'/fb-entry.js','--bundle','--minify','--format=iife','--target=es2020',f'--outfile={S}/js/firebase.js','--log-level=error'],check=True,env={**os.environ,'NODE_PATH':N})
 ff=''
 R={'arabic':'U+0600-06FF,U+0750-077F,U+200C-200E,U+2010-2011,U+204F,U+2E41,U+FB50-FDFF,U+FE80-FEFC','latin':'U+0000-00FF,U+2000-206F,U+20AC,U+2212'}
