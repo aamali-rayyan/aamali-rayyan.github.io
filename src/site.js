@@ -71,9 +71,9 @@ async function pushCheck() { if (!canPush) return; try { const k = await IDB.get
 ACT.pushSet = async () => {
   const pr = await Notification.requestPermission(); if (pr !== 'granted') return toast('لم يُسمح بالإشعارات. فعّلها من إعدادات الجوال، ثم الإشعارات، ثم أعمالي.');
   try {
-    const r = await navigator.serviceWorker.ready; bg(r); let k = await IDB.get('kv', 'push').catch(() => null);
-    if (!k) { const p = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']); k = { pub: b64u(await crypto.subtle.exportKey('raw', p.publicKey)), d: (await crypto.subtle.exportKey('jwk', p.privateKey)).d } }
-    let s = await r.pushManager.getSubscription(); if (s && s.endpoint !== k.ep) { await s.unsubscribe(); s = null } s ||= await r.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: u8(k.pub) });
+    const r = await navigator.serviceWorker.ready; bg(r); let k = await IDB.get('kv', 'push').catch(() => null); if (k && k.v !== 2) k = null;
+    if (!k) { const p = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']); k = { v: 2, pub: b64u(await crypto.subtle.exportKey('raw', p.publicKey)), d: (await crypto.subtle.exportKey('jwk', p.privateKey)).d } }
+    let s = await r.pushManager.getSubscription(); if (s && (!k.ep || s.endpoint !== k.ep)) { await s.unsubscribe(); s = null } s ||= await r.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: u8(k.pub) });
     k = { ...k, ep: s.endpoint }; await IDB.set('kv', 'push', k); PUSH = k; renderNow(); showPush();
   } catch (e) { toast('تعذّر تفعيل الإشعارات الآن. تأكد من الإنترنت ثم أعد المحاولة.') }
 };
