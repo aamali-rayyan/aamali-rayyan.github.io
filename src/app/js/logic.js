@@ -31,12 +31,18 @@ function setStatus(id, st, reason) {
   let made = null;
   if (st === 'done' && t.repeat && !(t.nextId && get('tasks', t.nextId))) {
     const base = t.due || t.sd || today(), due = nextDue(base, t.repeat), sh = t.sd ? diffD(due, base) : 0;
-    made = newTask({ title: t.title, desc: t.desc, output: t.output, priority: t.priority, area: t.area, category: t.category, projectId: t.projectId || '', owner: t.owner, est: t.est, repeat: t.repeat, due, sd: t.sd ? addD(t.sd, sh) : '', st: t.st || '', remind: t.remind, checklist: (t.checklist || []).map(c => ({ ...c, d: false })), series: t.series || t.id }, 'تكرار تلقائي للمهمة السابقة'); p.nextId = made.id;
+    made = newTask({ title: t.title, desc: t.desc, output: t.output, priority: t.priority, area: t.area, category: t.category, projectId: t.projectId || '', owner: t.owner, est: t.est, repeat: t.repeat, due, sd: t.sd ? addD(t.sd, sh) : '', st: t.st || '', remind: t.remind, checklist: (t.checklist || []).map(c => ({ ...c, d: false, at: nowISO(), ...(c.due ? { due: addD(c.due, diffD(due, base)) } : {}) })), series: t.series || t.id }, 'تكرار تلقائي للمهمة السابقة'); p.nextId = made.id;
   }
   const old = patch('tasks', id, p); return { old, made };
 }
 function undoStatus(r) { if (!r) return; if (r.made) { DB.tasks.delete(r.made.id); Sync.dirty.set('tasks/' + r.made.id, 'del') } putBack('tasks', r.old) }
-const progress = t => t.status === 'done' ? 100 : t.checklist?.length ? Math.max(t.progress || 0, Math.round(t.checklist.filter(c => c.d).length / t.checklist.length * 100)) : t.progress || 0;
+/* الخطوات: بنود قائمة التحقق ثم المهام الفرعية، ومنها يُحسب الاكتمال والخطوة التالية */
+const subsOf = id => all('tasks').filter(x => x.parentId === id && x.status !== 'cancelled');
+const stepsOf = t => [...(t.checklist || []).map(c => ({ id: c.id, t: c.t, d: !!c.d, due: c.due || '', p: c.d ? 1 : 0 })), ...subsOf(t.id).sort(byDue).map(x => ({ id: x.id, t: x.title, d: x.status === 'done', due: x.due || '', p: x.status === 'done' ? 1 : progress(x) / 100, sub: true }))];
+const progress = t => { if (t.status === 'done') return 100; const s = stepsOf(t); return s.length ? Math.round(s.reduce((a, x) => a + x.p, 0) / s.length * 100) : t.progress || 0 };
+const nextStep = t => stepsOf(t).find(x => !x.d);
+const stepNow = t => (t.checklist || []).some(c => !c.d && c.due && c.due <= today());
+const forToday = t => t.due === today() || t.sd === today() || stepNow(t);
 
 /* ---------- فهم النص العربي محليًا ---------- */
 const NUMW = { 'يوم': 1, 'يومين': 2, 'ثلاثه': 3, 'اربعه': 4, 'خمسه': 5, 'سته': 6, 'سبعه': 7, 'ثمانيه': 8, 'تسعه': 9, 'عشره': 10 };
@@ -176,7 +182,9 @@ function notifs() {
     if (t.owner && t.follow && t.follow <= T) push(s.n.follow, `f:${t.id}:${t.follow}`, 'users', `متابعة: ${t.title}`, t.owner, 'tasks/' + t.id);
     if (late(t)) od.push(t); else { const g = dueStage(t); if (g != null) push(s.n.due, `d:${t.id}:${t.due}:${g}`, 'task', t.title, leftTxt(t.due), 'tasks/' + t.id) }
   }
-  const td = openTasks().filter(t => mine(t) && !late(t) && (t.due === T || t.sd === T)); if (td.length && nowHM() >= s.am) push(s.n.today, 'day:' + T, 'task', `مهام اليوم: ${nTasks(td.length)}`, td.slice(0, 3).map(t => t.title).join('، '), '#home');
+  const ls = []; for (const t of openTasks()) for (const c of t.checklist || []) if (!c.d && c.due) { if (c.due < T) ls.push([t, c]); else { const g = dueStage({ due: c.due, remind: t.remind, createdAt: c.at || t.createdAt }); if (g != null) push(s.n.due, `st:${c.id}:${c.due}:${g}`, 'task', c.t, `خطوة في «${t.title}»، ${leftTxt(c.due)}`, 'tasks/' + t.id) } }
+  if (ls.length) push(s.n.overdue, 'so:' + T, 'warn', ls.length === 1 ? `خطوة متأخرة: ${ls[0][1].t}` : `خطوات متأخرة: ${ls.length}`, ls.length === 1 ? ls[0][0].title : ls.slice(0, 3).map(x => x[1].t).join('، '), 'tasks/' + ls[0][0].id);
+  const td = openTasks().filter(t => mine(t) && !late(t) && forToday(t)); if (td.length && nowHM() >= s.am) push(s.n.today, 'day:' + T, 'task', `مهام اليوم: ${nTasks(td.length)}`, td.slice(0, 3).map(t => t.title).join('، '), '#home');
   if (od.length) push(s.n.overdue, 'o:' + T, 'warn', od.length === 1 ? `متأخرة: ${od[0].title}` : `${nTasks(od.length)} تجاوزت موعدها`, 'راجعها أو أعد جدولتها', od.length === 1 ? 'tasks/' + od[0].id : '#tasks');
   const raw = recRaw().filter(x => isoDay(x.createdAt) < T); if (raw.length) push(s.n.recs, 'r:' + T, 'meet', `${nRecs(raw.length)} لم تتحول إلى مهام`, get('meetings', raw[0].meetingId)?.title || '', 'meetings/' + raw[0].meetingId);
   if (nowHM() >= s.pm) push(s.n.daily, 'pm:' + T, 'chart', 'حان وقت المراجعة اليومية', 'ما أُنجز وما تبقى', '#home');
@@ -198,7 +206,7 @@ function report(a, b) {
 }
 function brief(kind) {
   const T = today(), L = [];
-  if (kind === 'am') { const ag = agenda(T).filter(x => x.c !== 'tasks'), d = openTasks().filter(t => mine(t) && ((t.due || '9') <= T || t.sd === T)), f = openTasks().filter(t => t.owner && t.follow && t.follow <= T); L.push(ag.length ? `لديك ${ag.length === 1 ? 'ارتباط واحد' : ag.length === 2 ? 'ارتباطان' : ag.length + ' ارتباطات'} اليوم، أولها «${ag[0].o.title}»${ag[0].o.start ? ' الساعة ' + fT(ag[0].o.start) : ''}.` : 'لا اجتماعات ولا مواعيد اليوم.'); L.push(d.length ? `${nTasks(d.length)} تنتظرك، وأهمها «${[...d].sort((a, b) => (a.priority - b.priority) || byDue(a, b))[0].title}».` : 'لا مهام مستحقة اليوم.'); if (f.length) L.push(`تابع ${f.slice(0, 3).map(t => t.owner).filter((x, i, a) => a.indexOf(x) === i).join(' و')} في ${nTasks(f.length)} مفوضة.`) }
+  if (kind === 'am') { const ag = agenda(T).filter(x => x.c !== 'tasks'), d = openTasks().filter(t => mine(t) && ((t.due || '9') <= T || t.sd === T || stepNow(t))), f = openTasks().filter(t => t.owner && t.follow && t.follow <= T); L.push(ag.length ? `لديك ${ag.length === 1 ? 'ارتباط واحد' : ag.length === 2 ? 'ارتباطان' : ag.length + ' ارتباطات'} اليوم، أولها «${ag[0].o.title}»${ag[0].o.start ? ' الساعة ' + fT(ag[0].o.start) : ''}.` : 'لا اجتماعات ولا مواعيد اليوم.'); L.push(d.length ? `${nTasks(d.length)} تنتظرك، وأهمها «${[...d].sort((a, b) => (a.priority - b.priority) || byDue(a, b))[0].title}».` : 'لا مهام مستحقة اليوم.'); if (f.length) L.push(`تابع ${f.slice(0, 3).map(t => t.owner).filter((x, i, a) => a.indexOf(x) === i).join(' و')} في ${nTasks(f.length)} مفوضة.`) }
   else if (kind === 'pm') { const r = report(T, T), left = r.target.filter(isOpen), tm = agenda(addD(T, 1)).filter(x => x.c !== 'tasks'); L.push(r.done.length ? `أنجزت اليوم ${nTasks(r.done.length)}.` : 'لم تُسجَّل مهمة مكتملة اليوم.'); L.push(left.length ? `بقيت ${nTasks(left.length)}: ${left.slice(0, 3).map(t => `«${t.title}»`).join('، ')}.` : 'لا مهام متبقية من اليوم.'); L.push(tm.length ? `غدًا: ${tm.slice(0, 3).map(x => x.o.title + (x.o.start ? ' ' + fT(x.o.start) : '')).join('، ')}.` : 'غدًا بلا اجتماعات.') }
   else { const r = report(...range('week')), p = report(...range('week', -1)); L.push(`هذا الأسبوع: أُنجزت ${nTasks(r.done.length)}${r.rate != null ? ` بنسبة ${r.rate}%` : ''}، مقابل ${p.done.length} في الأسبوع السابق.`); L.push(r.late.length ? `المتأخر الآن ${nTasks(r.late.length)}.` : 'لا مهام متأخرة.'); if (r.recs) L.push(`نُفذت ${r.recDone} من ${nRecs(r.recs)}.`); const n = openTasks().filter(t => t.due && t.due > range('week')[1] && t.due <= range('week', 1)[1]).length; L.push(n ? `يستحق الأسبوع القادم ${nTasks(n)}.` : 'لا استحقاقات مسجلة للأسبوع القادم.') }
   return L;
