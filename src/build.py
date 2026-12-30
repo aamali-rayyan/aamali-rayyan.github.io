@@ -28,8 +28,8 @@ h=h.replace('<link rel="stylesheet" href="css/app.css">','<style>'+c+'</style>')
 def js(m):
     t=open(f'{S}/{m[1]}').read().replace('</script','<\\/script').replace('<!--','<\\!--'); H.append("'sha256-"+base64.b64encode(hashlib.sha256(t.encode()).digest()).decode()+"'"); return '<script>'+t+'</script>'
 h=re.sub(r'<script src="([^"]+)"></script>',js,h)
-h=h.replace("default-src 'self';","default-src 'self'; script-src 'self' "+' '.join(H)+"; font-src data:;").replace('manifest.webmanifest','manifest.json').replace('icons/192.png','icon.png').replace('<meta name="apple-mobile-web-app-title"','<meta name="apple-mobile-web-app-capable" content="yes">\n<meta name="mobile-web-app-capable" content="yes">\n<meta name="apple-mobile-web-app-title"')
+h=h.replace("default-src 'self';","default-src 'self'; script-src 'self' "+' '.join(H)+"; font-src data:;").replace('manifest.webmanifest','manifest.json').replace('icons/192.png','icon-ring.png').replace('<meta name="apple-mobile-web-app-title"','<meta name="apple-mobile-web-app-capable" content="yes">\n<meta name="mobile-web-app-capable" content="yes">\n<meta name="apple-mobile-web-app-title"')
 assert 'src="js/' not in h and 'href="css/' not in h and h.rstrip().endswith('</html>'); open(P+'/index.html','w').write(h)
-m=json.load(open(S+'/manifest.webmanifest')); m['icons']=[{"src":"icon.png","sizes":"512x512","type":"image/png","purpose":x} for x in("any","maskable")]; json.dump(m,open(P+'/manifest.json','w'),ensure_ascii=False,indent=1)
-shutil.copy(K+'/icons/maskable.png',P+'/icon.png'); shutil.copy(K+'/sw.js',P+'/sw.js')
-print({f:os.path.getsize(P+'/'+f)//1024 for f in('index.html','sw.js','manifest.json','icon.png')})
+m=json.load(open(S+'/manifest.webmanifest')); m['icons']=[{"src":"icon-ring.png","sizes":"512x512","type":"image/png","purpose":x} for x in("any","maskable")]; json.dump(m,open(P+'/manifest.json','w'),ensure_ascii=False,indent=1)
+shutil.copy(K+'/icons/ring.png',P+'/icon-ring.png'); shutil.copy(K+'/sw.js',P+'/sw.js')
+print({f:os.path.getsize(P+'/'+f)//1024 for f in('index.html','sw.js','manifest.json','icon-ring.png')})
