@@ -14,6 +14,8 @@ Object.assign(ACT, {
   updA(id) { const i = $('#upd-in'), v = i.value.trim(); if (!v) return; patch('tasks', id, { updates: [...(get('tasks', id).updates || []), { at: nowISO(), text: v }] }, 'تحديث جديد'); i.value = ''; drawSheet() },
   liA(x) { const [ref, k] = x.split('|'), [c, id] = ref.split('/'), i = $('#la-' + k), v = i.value.trim(); if (!v) return; const o = get(c, id), it = { id: uid(), t: v, d: false }; const kd = $('#lk-' + k)?.value, d = $('#ld-' + k)?.value; if (kd) it.k = kd; if (d) it.due = d; if (k === 'checklist') { it.at = nowISO(); const p = parseText(v); if (!d && p.date) { it.due = p.date; it.t = p.title } } patch(c, id, { [k]: [...(o[k] || []), it] }, `إضافة: ${v}`); i.value = ''; refresh() },
   liT(x) { const [ref, k, iid] = x.split('|'), [c, id] = ref.split('/'), o = get(c, id); let n; patch(c, id, { [k]: o[k].map(y => y.id === iid ? (n = { ...y, d: !y.d }) : y) }, `${n?.d ? 'إتمام' : 'إعادة فتح'}`); const L = get(c, id)[k].find(y => y.id === iid); DB[c].get(id).hist.at(-1).t = `${L.d ? 'إتمام' : 'إعادة فتح'}: ${L.t}`; refresh(); if (k === 'checklist' && L.d) askDone(id) },
+  fold(id) { SX.has(id) ? SX.delete(id) : SX.add(id); renderNow() },
+  stepT(x) { const [id, sid, sub] = x.split('|'); if (sub) return ACT.done(sid); const o = get('tasks', id), c = o?.checklist?.find(y => y.id === sid); if (!c) return; ACT.liT(`tasks/${id}|checklist|${sid}`); if (!c.d) toast('أُنجزت الخطوة', () => { putBack('tasks', o); refresh() }) },
   liD(x, el) { const [ref, k, iid] = x.split('|'), [c, id] = ref.split('/'), o = get(c, id), v = el.value; if (v && !isDate(v)) return; patch(c, id, { [k]: o[k].map(y => y.id === iid ? { ...y, due: v, at: nowISO() } : y) }, `موعد ${o[k].find(y => y.id === iid).t}: ${v ? fD(v) : 'بلا'}`); refresh() },
   liX(x) { const [ref, k, iid] = x.split('|'), [c, id] = ref.split('/'), o = get(c, id), y = o[k].find(z => z.id === iid), old = patch(c, id, { [k]: o[k].filter(z => z.id !== iid) }, `إزالة: ${y.t}`); refresh(); toast('أُزيل', () => { putBack(c, old); refresh() }) },
   /* التفويض */
@@ -186,5 +188,7 @@ function start(st) {
   setTimeout(pulse, 5000); setInterval(() => { pulse(); if (Sync.dirty.size) flush(); if (today() !== start.day) { start.day = today(); render() } }, 60000); start.day = today();
   window.claude?.hot?.snapshot?.(() => { flushFields(); saveLocalNow(); return { R, sheet: sheet?.ref || '', txt: $$('[data-clear]').filter(e => e.id && e.value).map(e => [e.id, e.value]) } });
 }
+/* عند الخروج من التطبيق تُطوى الخطوات */
+document.addEventListener('visibilitychange', () => { if (document.hidden && SX.size) { SX.clear(); render() } });
 const T0 = ([v, n, i]) => `<button type="button" data-a="go" data-x="${v}" data-nav="${v}">${ic(i)}<span>${n}</span></button>`;
 if (window.claude?.hot?.ready) window.claude.hot.ready(start); else start(window.claude?.hot?.data ?? {});
